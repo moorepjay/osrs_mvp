@@ -1,3 +1,4 @@
+// CURRENT main.rs
 use rand::Rng;
 use std::io::{self, Write};
 
@@ -9,9 +10,10 @@ fn spawn_monster(rats_killed: i32) -> Monster {
     if rats_killed >= 2 {
         Monster {
             name: String::from("King Rat (BOSS)"),
-            hp: 30,
+            hp: 19,
             min_gold: 20,
             max_gold: 50,
+            power: 5,
         }
     } else {
         Monster {
@@ -19,39 +21,32 @@ fn spawn_monster(rats_killed: i32) -> Monster {
             hp: 15,
             min_gold: 1,
             max_gold: 15,
+            power: 3,
         }
     }
 }
 
 fn main() {
-    let mut player = Player {
-        name: String::from("Alouris"),
-        xp: 200.0, // Updated from your last save
-        gold: 81,  // Updated from your last save
-        hp: 20,    // Updated from your last save
-        max_hp: 20,
-        inventory: vec![Item::Trinket {
-            name: String::from("Rabbit's Foot"),
-            effect: String::from("Luck"),
-        }],
-        equipment: Equipment {
-            weapon: Some(Item::Weapon {
-                name: String::from("Wooden Sword"),
-                power: 2,
-            }),
-            armor: None,
-            trinket: None,
-        },
+    // Check for existing Case File (Save Game)
+    let mut player = if let Ok(data) = std::fs::read_to_string("savegame.json") {
+        serde_json::from_str(&data).unwrap_or_else(|_| {
+            println!("[System]: Save file corrupted. Starting fresh.");
+            Player::new("Alouris")
+        })
+    } else {
+        // Fallback if no save file exists
+        Player::new("Alouris")
     };
 
-    let mut monsters_slain = 0; // Lifetime total
     let mut rats_killed = 0; // Trip counter
     let mut in_town = true;
 
     loop {
         if in_town {
             println!("\n--- TOWN SQUARE ---");
-            println!("[1] Hunt Rats | [2] Check Inventory | [3] Eat Food | [4] Quit");
+            println!(
+                "[1] Hunt Rats | [2] Check Inventory | [3] Eat Food | [4] Quit | [5] Equip Gear | [6] View Stats"
+            );
             print!(">> ");
             io::stdout().flush().unwrap();
 
@@ -65,22 +60,28 @@ fn main() {
                 }
                 "2" => player.display_inventory(),
                 "3" => {
-                    // Current "Eat" logic - we can modularize this next!
-                    let food_index = player
-                        .inventory
-                        .iter()
-                        .position(|item| matches!(item, Item::Food { .. }));
-                    if let Some(index) = food_index {
-                        let consumed = player.inventory.remove(index);
-                        if let Item::Food { heal, .. } = consumed {
-                            player.hp = (player.hp + heal).min(player.max_hp);
-                            println!("Healed! HP: {}/{}", player.hp, player.max_hp);
-                        }
-                    } else {
-                        println!("No food in inventory!");
-                    }
+                    player.eat_food();
                 }
                 "4" => break,
+                "5" => {
+                    if player.inventory.is_empty() {
+                        println!("Your inventory is empty.");
+                    } else {
+                        println!("Select an item to equip:");
+                        for (i, item) in player.inventory.iter().enumerate() {
+                            println!("[{}] {:?}", i, item);
+                        }
+
+                        let mut item_choice = String::new();
+                        io::stdin().read_line(&mut item_choice).unwrap();
+                        if let Ok(idx) = item_choice.trim().parse::<usize>() {
+                            player.equip_item(idx);
+                        }
+                    }
+                }
+                "6" => {
+                    player.display_stats();
+                }
                 _ => println!("Invalid choice."),
             }
             continue;
@@ -111,8 +112,8 @@ fn main() {
 
             player.gold += gold_drop;
             player.xp += 50.0;
-            monsters_slain += 1;
             rats_killed += 1;
+            player.monsters_slain += 1;
 
             println!("Defeated {}! Looted {}gp.", monster.name, gold_drop);
             println!("Trip progress: {}/3", rats_killed);
@@ -121,6 +122,8 @@ fn main() {
             if rats_killed >= 3 {
                 println!("\n[Investigation Note]: Trip complete. Returning to town...");
                 in_town = true;
+                save_game(&player);
+                println!("[System]: Progress auto-saved.");
             } else {
                 println!("\n[System]: Prepare for the next encounter... (Press Enter)");
                 let mut pause = String::new();
@@ -136,7 +139,7 @@ fn main() {
         match monster_name {
             "King Rat (BOSS)" => {
                 // 33% chance for Training Armor
-                if roll <= 100 {
+                if roll <= 33 {
                     Some(Item::Armor {
                         name: String::from("Training Armor"),
                         defense: 2,
@@ -147,16 +150,22 @@ fn main() {
             }
             "Giant Rat" => {
                 // Let's give standard rats a 5% chance to drop bread
-                if roll <= 5 {
+                if roll <= 50 {
                     Some(Item::Food {
                         name: String::from("Scraps of Bread"),
-                        heal: 1,
+                        heal: 10,
                     })
                 } else {
                     None
                 }
             }
             _ => None,
+        }
+    }
+
+    fn save_game(player: &entities::Player) {
+        if let Ok(json) = serde_json::to_string(player) {
+            let _ = std::fs::write("savegame.json", json);
         }
     }
 }

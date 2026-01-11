@@ -1,7 +1,8 @@
-// Where our structs live (Player, Monster, etc.)
+// CURRENT entities.rs
 use rand::Rng;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub enum Item {
     Weapon { name: String, power: i32 },
     Armor { name: String, defense: i32 },
@@ -9,20 +10,21 @@ pub enum Item {
     Food { name: String, heal: i32 },
 }
 
-#[derive(Debug)]
+#[derive(Serialize, Deserialize, Debug)]
 pub struct Equipment {
     pub weapon: Option<Item>,
     pub armor: Option<Item>,
     pub trinket: Option<Item>,
 }
 
-#[derive(Debug)]
+#[derive(Serialize, Deserialize, Debug)]
 pub struct Player {
     pub name: String,
     pub xp: f64,
     pub hp: i32,
     pub max_hp: i32,
     pub gold: i32,
+    pub monsters_slain: i32,
     pub inventory: Vec<Item>, // This is our 10-slot "bag"
     pub equipment: Equipment,
 }
@@ -75,12 +77,99 @@ impl Player {
         }
         println!("Gold: {}gp", self.gold);
     }
+    pub fn equip_item(&mut self, item_index: usize) {
+        // 1. Remove the item from inventory
+        let item = self.inventory.remove(item_index);
+
+        // 2. Place it in the correct slot & handle the "Old" item
+        match item {
+            Item::Armor { .. } => {
+                // If we were already wearing something, put it back in the bag
+                if let Some(old_armor) = self.equipment.armor.take() {
+                    self.inventory.push(old_armor);
+                }
+                println!("You put on the {:?}.", item);
+                self.equipment.armor = Some(item);
+            }
+            Item::Weapon { .. } => {
+                if let Some(old_weapon) = self.equipment.weapon.take() {
+                    self.inventory.push(old_weapon);
+                }
+                println!("You brandish the {:?}.", item);
+                self.equipment.weapon = Some(item);
+            }
+            //TODO: Add Trinket
+            _ => {
+                println!("You can't equip that!");
+                self.inventory.push(item); // Put it back!
+            }
+        }
+    }
+
+    pub fn new(name: &str) -> Self {
+        Self {
+            name: String::from(name),
+            xp: 0.0,
+            hp: 30,
+            max_hp: 30,
+            gold: 0,
+            monsters_slain: 0,
+            inventory: vec![Item::Trinket {
+                name: String::from("Rabbit's Foot"),
+                effect: String::from("Luck"),
+            }],
+            equipment: Equipment {
+                weapon: Some(Item::Weapon {
+                    name: String::from("Wooden Sword"),
+                    power: 2,
+                }),
+                armor: None,
+                trinket: None,
+            },
+        }
+    }
+
+    pub fn eat_food(&mut self) {
+        let food_index = self
+            .inventory
+            .iter()
+            .position(|item| matches!(item, Item::Food { .. }));
+
+        if let Some(index) = food_index {
+            let consumed = self.inventory.remove(index);
+            if let Item::Food { name, heal } = consumed {
+                self.hp = (self.hp + heal).min(self.max_hp);
+                println!(
+                    "You eat the {} and feel better! HP: {}/{}",
+                    name, self.hp, self.max_hp
+                );
+            }
+        } else {
+            println!("Search your bags all you want, investigator—you're out of food!");
+        }
+    }
+
+    pub fn display_stats(&self) {
+        let defense_bonus = match &self.equipment.armor {
+            Some(Item::Armor { defense, .. }) => *defense,
+            _ => 0,
+        };
+
+        println!("\n--- {}'S PERSONNEL FILE ---", self.name.to_uppercase());
+        println!("HP: {}/{}", self.hp, self.max_hp);
+        println!("Gold: {}gp", self.gold);
+        println!("Experience: {}", self.xp);
+        println!("Monsters Slain: {}", self.monsters_slain);
+        println!("Defense Bonus: +{}", defense_bonus);
+        println!("--------------------------");
+    }
 }
 
-#[derive(Debug)]
+#[derive(Serialize, Deserialize, Debug)]
 pub struct Monster {
     pub name: String,
     pub hp: i32,
     pub min_gold: i32,
     pub max_gold: i32,
+    pub power: i32,
 }

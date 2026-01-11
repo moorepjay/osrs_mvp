@@ -1,5 +1,5 @@
 // The logic for hits, damage calculation, and RNG.
-use crate::entities::{Monster, Player};
+use crate::entities::{Item, Monster, Player};
 use rand::Rng;
 use std::{thread, time::Duration};
 
@@ -9,14 +9,29 @@ pub fn resolve_encounter(player: &mut Player, monster: &mut Monster) {
 
         if monster.hp > 0 {
             let mut rng = rand::thread_rng();
-            // Monster logic lives here now
-            if rng.gen_bool(0.3) {
-                // Use gen_bool for cleaner logic!
-                let damage = rng.gen_range(1..=3);
+
+            let player_defense = match &player.equipment.armor {
+                Some(Item::Armor { defense, .. }) => *defense,
+                _ => 0,
+            };
+
+            let accuracy_threshold = 40 + (player_defense * 5);
+
+            // 1. Accuracy Check
+            let hit_landed = rng.gen_range(1..=100) > accuracy_threshold;
+
+            if hit_landed {
+                // 2. Damage Roll (Includes 0 as a possibility, just like OSRS)
+                let damage = rng.gen_range(0..=monster.power);
                 player.hp -= damage;
-                println!("The {} bites you for {} damage!", monster.name, damage);
+
+                if damage == 0 {
+                    println!("The {} hits you for 0 damage!", monster.name);
+                } else {
+                    println!("The {} hits you for {} damage!", monster.name, damage);
+                }
             } else {
-                println!("The {} misses you!", monster.name);
+                println!("The {} misses you entirely!", monster.name);
             }
         }
 
