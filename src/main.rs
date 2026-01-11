@@ -1,8 +1,6 @@
 use rand::Rng;
 use std::io::{self, Write};
 
-// Assuming these are in your entities.rs and combat.rs
-// For the sake of the sync, I'm focusing on the main loop logic.
 mod combat;
 mod entities;
 use crate::entities::{Equipment, Item, Monster, Player};
@@ -30,7 +28,7 @@ fn main() {
         name: String::from("Alouris"),
         xp: 200.0, // Updated from your last save
         gold: 81,  // Updated from your last save
-        hp: 12,    // Updated from your last save
+        hp: 20,    // Updated from your last save
         max_hp: 20,
         inventory: vec![Item::Trinket {
             name: String::from("Rabbit's Foot"),
@@ -105,6 +103,12 @@ fn main() {
             let mut rng = rand::thread_rng();
             let gold_drop = rng.gen_range(monster.min_gold..=monster.max_gold);
 
+            let loot = roll_loot(&monster.name);
+            if let Some(found_item) = loot {
+                println!("!!! LOOT !!! You found a {:?}!", found_item);
+                player.inventory.push(found_item);
+            }
+
             player.gold += gold_drop;
             player.xp += 50.0;
             monsters_slain += 1;
@@ -122,6 +126,37 @@ fn main() {
                 let mut pause = String::new();
                 io::stdin().read_line(&mut pause).unwrap();
             }
+        }
+    }
+
+    fn roll_loot(monster_name: &str) -> Option<Item> {
+        let mut rng = rand::thread_rng();
+        let roll = rng.gen_range(1..=100); // We'll use a 100-point scale for "Weights"
+
+        match monster_name {
+            "King Rat (BOSS)" => {
+                // 33% chance for Training Armor
+                if roll <= 100 {
+                    Some(Item::Armor {
+                        name: String::from("Training Armor"),
+                        defense: 2,
+                    })
+                } else {
+                    None
+                }
+            }
+            "Giant Rat" => {
+                // Let's give standard rats a 5% chance to drop bread
+                if roll <= 5 {
+                    Some(Item::Food {
+                        name: String::from("Scraps of Bread"),
+                        heal: 1,
+                    })
+                } else {
+                    None
+                }
+            }
+            _ => None,
         }
     }
 }

@@ -1,7 +1,7 @@
 // Where our structs live (Player, Monster, etc.)
 use rand::Rng;
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum Item {
     Weapon { name: String, power: i32 },
     Armor { name: String, defense: i32 },
@@ -9,12 +9,14 @@ pub enum Item {
     Food { name: String, heal: i32 },
 }
 
+#[derive(Debug)]
 pub struct Equipment {
     pub weapon: Option<Item>,
     pub armor: Option<Item>,
     pub trinket: Option<Item>,
 }
 
+#[derive(Debug)]
 pub struct Player {
     pub name: String,
     pub xp: f64,
@@ -75,6 +77,7 @@ impl Player {
     }
 }
 
+#[derive(Debug)]
 pub struct Monster {
     pub name: String,
     pub hp: i32,
